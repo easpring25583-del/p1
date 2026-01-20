@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Project 1 – Monolith (EC)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; max-width: 900px; }
+    h1 { margin-bottom: 6px; }
+    .muted { color: #666; margin-top: 0; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    label { display: block; font-size: 13px; color: #444; margin: 8px 0 4px; }
+    input, select { padding: 8px; border: 1px solid #ccc; border-radius: 8px; min-width: 220px; }
+    button { padding: 10px 14px; border: 0; border-radius: 10px; cursor: pointer; }
+    button.primary { background: #111; color: #fff; }
+    button.secondary { background: #eee; }
+    pre { background: #f7f7f7; padding: 12px; border-radius: 10px; overflow: auto; }
+    .ok { color: #0a7; }
+    .err { color: #c22; }
+    img { margin-top: 10px; border-radius: 10px; max-width: 320px; }
+  </style>
+</head>
+
+<body>
+  <h1>Project 1: Monolith Web App (Extra Credit)</h1>
+  <p class="muted">
+    EC demo: Checkout → Relational DB（VM+Container），Inventory → NoSQL，Notify → Serverless Function
+  </p>
+
+  <div class="card">
+    <h2>Static Image (later: Cloud Storage)</h2>
+    <p class="muted"> image <--- Cloud Storage 。</p>
+    <img src="https://via.placeholder.com/320x200" alt="sample image" />
+  </div>
+
+  <div class="card">
+    <h2>EC-1: Checkout (writes to Relational DB)</h2>
+    <div class="row">
+      <div>
+        <label>Product</label>
+        <select id="product">
+          <option value="Product A">Product A</option>
+          <option value="Product B">Product B</option>
+          <option value="Product C">Product C</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Quantity</label>
+        <input id="qty" type="number" min="1" value="1"/>
+      </div>
+
+      <div>
+        <label>User (optional)</label>
+        <input id="user" type="text" placeholder="user@example.com"/>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <button class="primary" id="btnCheckout">Place Order</button>
+      <span id="checkoutMsg"></span>
+    </div>
+
+    <p class="muted" style="margin-bottom:0;">
+      Backend endpoint expected: <code>POST /api/checkout</code> → returns JSON (e.g., orderId).
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>EC-2: Inventory (reads from NoSQL / Document DB)</h2>
+    <div style="margin-top:12px;">
+      <button class="secondary" id="btnInventory">Load Inventory</button>
+      <span id="invMsg"></span>
+    </div>
+    <pre id="inventoryOut">Click "Load Inventory" to fetch from /api/inventory</pre>
+
+    <p class="muted" style="margin-bottom:0;">
+      Backend endpoint expected: <code>GET /api/inventory</code> → returns JSON array (product metadata + availability).
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>EC-3: Serverless Service (Function call)</h2>
+    <p class="muted">
+      additional service <--- Order processing / Notifications / Payment simulation
+    </p>
+
+    <div class="row">
+      <div style="flex:1;">
+        <label>Message</label>
+        <input id="notifyText" type="text" value="Order received. Send notification." style="width:100%; min-width:260px;"/>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <button class="primary" id="btnNotify">Call Serverless Function</button>
+      <span id="notifyMsg"></span>
+    </div>
+
+    <pre id="notifyOut">Response will appear here.</pre>
+
+    <p class="muted" style="margin-bottom:0;">
+      Backend endpoint expected: <code>POST /api/notify</code> → monolith call Cloud Function/Lambda return res to front end
+    </p>
+  </div>
+
+  <script>
+    async function postJson(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      if (!res.ok) throw new Error(data.error || data.message || ("HTTP " + res.status));
+      return data;
+    }
+
+    async function getJson(url) {
+      const res = await fetch(url);
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      if (!res.ok) throw new Error(data.error || data.message || ("HTTP " + res.status));
+      return data;
+    }
+
+    const checkoutMsg = document.getElementById("checkoutMsg");
+    const invMsg = document.getElementById("invMsg");
+    const notifyMsg = document.getElementById("notifyMsg");
+
+    document.getElementById("btnCheckout").addEventListener("click", async () => {
+      checkoutMsg.textContent = "";
+      checkoutMsg.className = "";
+      try {
+        const payload = {
+          product: document.getElementById("product").value,
+          quantity: Number(document.getElementById("qty").value || 1),
+          user: document.getElementById("user").value || null
+        };
+        const data = await postJson("/api/checkout", payload);
+        checkoutMsg.textContent = " OK (orderId: " + (data.orderId ?? "n/a") + ")";
+        checkoutMsg.className = "ok";
+      } catch (e) {
+        checkoutMsg.textContent = " ERROR: " + e.message;
+        checkoutMsg.className = "err";
+      }
+    });
+
+    document.getElementById("btnInventory").addEventListener("click", async () => {
+      invMsg.textContent = "";
+      invMsg.className = "";
+      const out = document.getElementById("inventoryOut");
+      out.textContent = "Loading...";
+      try {
+        const data = await getJson("/api/inventory");
+        out.textContent = JSON.stringify(data, null, 2);
+        invMsg.textContent = " OK";
+        invMsg.className = "ok";
+      } catch (e) {
+        out.textContent = "Failed: " + e.message;
+        invMsg.textContent = " ERROR: " + e.message;
+        invMsg.className = "err";
+      }
+    });
+
+    document.getElementById("btnNotify").addEventListener("click", async () => {
+      notifyMsg.textContent = "";
+      notifyMsg.className = "";
+      const out = document.getElementById("notifyOut");
+      out.textContent = "Calling serverless...";
+      try {
+        const payload = { message: document.getElementById("notifyText").value };
+        const data = await postJson("/api/notify", payload);
+        out.textContent = JSON.stringify(data, null, 2);
+        notifyMsg.textContent = " OK";
+        notifyMsg.className = "ok";
+      } catch (e) {
+        out.textContent = "Failed: " + e.message;
+        notifyMsg.textContent = " ERROR: " + e.message;
+        notifyMsg.className = "err";
+      }
+    });
+  </script>
+</body>
+</html>
