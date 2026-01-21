@@ -101,7 +101,7 @@ if (typeof fetch === "undefined") {
 }
 
 const app = express();
-const port = process.env.PORT || 80;
+const port = process.env.PORT || 8080;
 
 // Load orders and products for pseudo database
 const orders = require("../data/orders.json").orders;
@@ -340,4 +340,5 @@ process.on("SIGINT", async () => {
     process.exit(0);
   }
 });
+
 
